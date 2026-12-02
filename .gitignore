@@ -3,3 +3,18 @@
 pyproject.toml
 uv.lock
 .python-version
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python cache & build artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Environment variables & OS files
+.env
+.DS_Store
+Thumbs.db

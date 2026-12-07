@@ -9,7 +9,7 @@ from app.services.search_engine import DrugSearchEngine
 def sample_catalog():
     return pd.DataFrame([
         {
-            "catalog_id": "001",
+            "NRN": "001",
             "Product Name": "Paracetamol Brand A",
             "Active Ingredients": "Paracetamol",
             "Strengths": "500mg",
@@ -18,7 +18,7 @@ def sample_catalog():
             "Validation Status": "VERIFIED",
         },
         {
-            "catalog_id": "002",
+            "NRN": "002",
             "Product Name": "Paracetamol Brand B",
             "Active Ingredients": "Paracetamol",
             "Strengths": "500mg",
@@ -27,7 +27,7 @@ def sample_catalog():
             "Validation Status": "VERIFIED",
         },
         {
-            "catalog_id": "003",
+            "NRN": "003",
             "Product Name": "Paracetamol Syrup",
             "Active Ingredients": "Paracetamol",
             "Strengths": "120mg/5ml",
@@ -36,7 +36,7 @@ def sample_catalog():
             "Validation Status": "VERIFIED",
         },
         {
-            "catalog_id": "004",
+            "NRN": "004",
             "Product Name": "Ibuprofen Brand C",
             "Active Ingredients": "Ibuprofen",
             "Strengths": "400mg",
@@ -45,7 +45,7 @@ def sample_catalog():
             "Validation Status": "VERIFIED",
         },
         {
-            "catalog_id": "005",
+            "NRN": "005",
             "Product Name": "Paracetamol Brand D",
             "Active Ingredients": "Paracetamol",
             "Strengths": "500mg",
@@ -108,7 +108,7 @@ def test_unverified_products_are_excluded(sample_catalog):
     assert "Paracetamol Brand D" not in names
 
 
-def test_unknown_catalog_id_returns_empty(sample_catalog):
+def test_unknown_NRN_returns_empty(sample_catalog):
     engine = DrugSearchEngine(sample_catalog)
 
     assert engine.alternatives_for_id("999") == []

@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, Query
+﻿from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel
 from typing import List
 import pandas as pd
@@ -8,7 +8,7 @@ from app.services.search_engine import DrugSearchEngine
 
 app = FastAPI(
     title="PharmCare API",
-    description="Backend API for intelligent medication search, price comparison, and safety verification.",
+    description="Backend API for intelligent medication search, generic substitution, price comparison, and safety verification.",
     version="1.0.0"
 )
 
@@ -57,6 +57,18 @@ def search_medications(q: str = Query(..., description="Medication name or activ
         "query": q,
         "total_results": len(matches),
         "results": matches
+    }
+
+@app.get("/alternatives")
+@app.get("/substitutes")
+def get_medication_alternatives(nrn: str = Query(..., description="NAFDAC Registration Number (NRN) of the reference medicine")):
+    """Find potential same-ingredient generic alternatives with strength, form, and route comparisons."""
+    alternatives = search_engine.alternatives_for_nrn(nrn)
+    return {
+        "status": "success",
+        "nrn": nrn,
+        "total_alternatives": len(alternatives),
+        "alternatives": alternatives
     }
 
 class PharmacyOffer(BaseModel):

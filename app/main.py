@@ -1,12 +1,63 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel
 from typing import List
+import pandas as pd
+import os
+
+from app.services.search_engine import DrugSearchEngine
 
 app = FastAPI(
-    title="PharmCare AI/ML Microservice",
-    description="PCN-Compliant P2P Pharmacy Offer Ranking and Verification API",
+    title="PharmCare API",
+    description="Backend API for intelligent medication search, price comparison, and safety verification.",
     version="1.0.0"
 )
+
+DATA_DIR = "data"
+search_engine = DrugSearchEngine(os.path.join(DATA_DIR, "drug_catalog.csv"))
+
+def load_drug_catalog():
+    path = os.path.join(DATA_DIR, "drug_catalog.csv")
+    if not os.path.exists(path):
+        raise HTTPException(status_code=500, detail="Drug catalog dataset not found.")
+    return pd.read_csv(path)
+
+def load_survey_responses():
+    path = os.path.join(DATA_DIR, "survey_responses.csv")
+    if not os.path.exists(path):
+        raise HTTPException(status_code=500, detail="Survey dataset not found.")
+    return pd.read_csv(path)
+
+@app.get("/")
+def read_root():
+    return {
+        "status": "online",
+        "project": "PharmCare API",
+        "message": "Welcome to the PharmCare backend. Ready for team service integration."
+    }
+
+@app.get("/api/health")
+@app.get("/health")
+def health_check():
+    drugs_df = load_drug_catalog()
+    survey_df = load_survey_responses()
+    return {
+        "status": "healthy",
+        "service": "PharmCare AI/ML Microservice",
+        "database_status": "connected",
+        "drug_catalog_records": len(drugs_df),
+        "survey_responses_count": len(survey_df)
+    }
+
+@app.get("/search")
+def search_medications(q: str = Query(..., description="Medication name or active ingredient to search for"), limit: int = 5):
+    """TF-IDF intelligent medication search endpoint."""
+    matches = search_engine.search_drugs(q, top_n=limit)
+    return {
+        "status": "success",
+        "query": q,
+        "total_results": len(matches),
+        "results": matches
+    }
 
 class PharmacyOffer(BaseModel):
     pharmacy_id: str
@@ -17,57 +68,29 @@ class PharmacyOffer(BaseModel):
     vendor_rating: float
     in_stock: bool
 
-class RankingRequest(BaseModel):
+class RankRequest(BaseModel):
     drug_name: str
     max_budget_ngn: float
     max_distance_km: float
     offers: List[PharmacyOffer]
 
-@app.get("/health")
-def health_check():
-    return {"status": "healthy", "service": "PharmCare AI/ML Microservice"}
-
 @app.post("/rank-pharmacies")
-def rank_pharmacies(payload: RankingRequest):
+def rank_pharmacies(payload: RankRequest):
     valid_offers = [
         offer for offer in payload.offers
         if offer.in_stock 
         and offer.price_ngn <= payload.max_budget_ngn 
         and offer.distance_km <= payload.max_distance_km
     ]
-
-    if not valid_offers:
-        raise HTTPException(
-            status_code=404, 
-            detail="No accredited pharmacies found matching your budget, distance, and stock criteria."
-        )
-
-    max_price = max(o.price_ngn for o in valid_offers) if valid_offers else 1
-    max_dist = max(o.distance_km for o in valid_offers) if valid_offers else 1
-
-    scored_offers = []
-    for offer in valid_offers:
-        price_score = 1 - (offer.price_ngn / max_price) if max_price > 0 else 1
-        distance_score = 1 - (offer.distance_km / max_dist) if max_dist > 0 else 1
-        rating_score = offer.vendor_rating / 5.0
-
-        composite_score = (0.4 * price_score) + (0.3 * distance_score) + (0.3 * rating_score)
-
-        scored_offers.append({
-            "pharmacy_id": offer.pharmacy_id,
-            "pharmacy_name": offer.pharmacy_name,
-            "drug_name": offer.drug_name,
-            "price_ngn": offer.price_ngn,
-            "distance_km": offer.distance_km,
-            "vendor_rating": offer.vendor_rating,
-            "match_score": round(composite_score, 4)
-        })
-
-    ranked_results = sorted(scored_offers, key=lambda x: x["match_score"], reverse=True)
-
+    
+    sorted_offers = sorted(
+        valid_offers,
+        key=lambda x: (x.price_ngn, x.distance_km, -x.vendor_rating)
+    )
+    
     return {
         "status": "success",
-        "drug_requested": payload.drug_name,
-        "total_matched": len(ranked_results),
-        "recommended_pharmacies": ranked_results
+        "drug_name": payload.drug_name,
+        "total_matched": len(sorted_offers),
+        "ranked_offers": sorted_offers
     }

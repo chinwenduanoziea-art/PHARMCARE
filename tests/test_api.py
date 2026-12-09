@@ -42,3 +42,11 @@ def test_rank_pharmacies_success():
     data = response.json()
     assert data["status"] == "success"
     assert data["total_matched"] == 2
+
+def test_search_medications():
+    response = client.get("/search?q=Amoxicillin&limit=3")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    assert data["query"] == "Amoxicillin"
+    assert "results" in data

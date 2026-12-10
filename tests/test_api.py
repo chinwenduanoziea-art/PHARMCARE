@@ -50,3 +50,27 @@ def test_search_medications():
     assert data["status"] == "success"
     assert data["query"] == "Amoxicillin"
     assert "results" in data
+def test_alternatives_endpoint():
+    response = client.get("/alternatives", params={"nrn": "04-0001"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    assert "alternatives" in data
+
+def test_verify_drug_endpoint():
+    response = client.get("/verify-drug", params={"nrn": "INVALID-NRN"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    assert data["verification"]["decision"] == "blocked"
+
+def test_safety_and_market_insights_endpoints():
+    safety_resp = client.get("/safety-report")
+    assert safety_resp.status_code == 200
+    assert "report" in safety_resp.json()
+
+    insights_resp = client.get("/market-insights")
+    assert insights_resp.status_code == 200
+    insights_data = insights_resp.json()
+    assert "insights" in insights_data
+    assert "chart_series" in insights_data

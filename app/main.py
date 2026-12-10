@@ -1,31 +1,34 @@
 ﻿from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel
-from typing import List
+from typing import List, Optional
 import pandas as pd
 import os
 
 from app.services.search_engine import DrugSearchEngine
+from app.services.safety_guardrails import verify_drug, build_safety_report
+from app.market_insights import build_market_insights, to_chart_series
 
 app = FastAPI(
     title="PharmCare API",
-    description="Backend API for intelligent medication search, generic substitution, price comparison, and safety verification.",
+    description="Backend API for intelligent medication search, generic substitution, NAFDAC safety verification, market insights, and pharmacy ranking.",
     version="1.0.0"
 )
 
 DATA_DIR = "data"
-search_engine = DrugSearchEngine(os.path.join(DATA_DIR, "drug_catalog.csv"))
+CATALOG_PATH = os.path.join(DATA_DIR, "drug_catalog.csv")
+SURVEY_PATH = os.path.join(DATA_DIR, "survey_responses.csv")
+
+search_engine = DrugSearchEngine(CATALOG_PATH)
 
 def load_drug_catalog():
-    path = os.path.join(DATA_DIR, "drug_catalog.csv")
-    if not os.path.exists(path):
+    if not os.path.exists(CATALOG_PATH):
         raise HTTPException(status_code=500, detail="Drug catalog dataset not found.")
-    return pd.read_csv(path)
+    return pd.read_csv(CATALOG_PATH)
 
 def load_survey_responses():
-    path = os.path.join(DATA_DIR, "survey_responses.csv")
-    if not os.path.exists(path):
+    if not os.path.exists(SURVEY_PATH):
         raise HTTPException(status_code=500, detail="Survey dataset not found.")
-    return pd.read_csv(path)
+    return pd.read_csv(SURVEY_PATH)
 
 @app.get("/")
 def read_root():
@@ -69,6 +72,43 @@ def get_medication_alternatives(nrn: str = Query(..., description="NAFDAC Regist
         "nrn": nrn,
         "total_alternatives": len(alternatives),
         "alternatives": alternatives
+    }
+
+@app.get("/verify-drug")
+def verify_medication_nrn(
+    nrn: str = Query(..., description="NAFDAC Registration Number (NRN) to verify"),
+    product_name: Optional[str] = Query(None, description="Optional product name to cross-check against the NRN"),
+):
+    """Verify a medication's NAFDAC Registration Number (NRN) and active status against the catalog."""
+    if not os.path.exists(CATALOG_PATH):
+        raise HTTPException(status_code=500, detail="Drug catalog dataset not found.")
+    result = verify_drug(CATALOG_PATH, nrn=nrn, product_name=product_name)
+    return {
+        "status": "success",
+        "verification": result
+    }
+
+@app.get("/safety-report")
+def get_safety_report():
+    """Return the NAFDAC catalog audit and survey safety-priority report."""
+    if not os.path.exists(CATALOG_PATH) or not os.path.exists(SURVEY_PATH):
+        raise HTTPException(status_code=500, detail="Required dataset files not found.")
+    report = build_safety_report(CATALOG_PATH, SURVEY_PATH)
+    return {
+        "status": "success",
+        "report": report
+    }
+
+@app.get("/market-insights")
+def get_market_insights():
+    """Return price disparity and stock shortage findings plus presentation chart series."""
+    if not os.path.exists(SURVEY_PATH):
+        raise HTTPException(status_code=500, detail="Survey dataset not found.")
+    insights = build_market_insights(SURVEY_PATH)
+    return {
+        "status": "success",
+        "insights": insights,
+        "chart_series": to_chart_series(insights)
     }
 
 class PharmacyOffer(BaseModel):

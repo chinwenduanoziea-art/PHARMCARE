@@ -1,11 +1,12 @@
 ﻿from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel
-from typing import List, Optional
+from typing import List, Optional, Literal
 import pandas as pd
 import os
 
 from app.services.search_engine import DrugSearchEngine
 from app.services.safety_guardrails import verify_drug, build_safety_report
+from app.services.trust_scoring import rank_by_weighted_score
 from app.market_insights import build_market_insights, to_chart_series
 
 app = FastAPI(
@@ -119,12 +120,17 @@ class PharmacyOffer(BaseModel):
     distance_km: float
     vendor_rating: float
     in_stock: bool
+    pharmacy_license: Optional[str] = "unknown"
+    medicine_registration: Optional[str] = "unknown"
+    catalog_match: Optional[bool] = None
+    catalog_registration_status: Optional[str] = None
 
 class RankRequest(BaseModel):
     drug_name: str
     max_budget_ngn: float
     max_distance_km: float
     offers: List[PharmacyOffer]
+    sort_by: Literal["default", "weighted"] = "default"
 
 @app.post("/rank-pharmacies")
 def rank_pharmacies(payload: RankRequest):
@@ -135,14 +141,21 @@ def rank_pharmacies(payload: RankRequest):
         and offer.distance_km <= payload.max_distance_km
     ]
     
-    sorted_offers = sorted(
-        valid_offers,
-        key=lambda x: (x.price_ngn, x.distance_km, -x.vendor_rating)
-    )
+    offer_dicts = [offer.model_dump() for offer in valid_offers]
+    scored_offers = rank_by_weighted_score(offer_dicts)
+
+    if payload.sort_by == "weighted":
+        ranked_offers = scored_offers
+    else:
+        ranked_offers = sorted(
+            scored_offers,
+            key=lambda x: (x["price_ngn"], x["distance_km"], -x["vendor_rating"])
+        )
     
     return {
         "status": "success",
         "drug_name": payload.drug_name,
-        "total_matched": len(sorted_offers),
-        "ranked_offers": sorted_offers
+        "sort_by": payload.sort_by,
+        "total_matched": len(ranked_offers),
+        "ranked_offers": ranked_offers
     }

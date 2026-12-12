@@ -74,3 +74,44 @@ def test_safety_and_market_insights_endpoints():
     insights_data = insights_resp.json()
     assert "insights" in insights_data
     assert "chart_series" in insights_data
+
+def test_rank_pharmacies_weighted_endpoint():
+    payload = {
+        "drug_name": "Amoxicillin 500mg",
+        "max_budget_ngn": 5000,
+        "max_distance_km": 10,
+        "sort_by": "weighted",
+        "offers": [
+            {
+                "pharmacy_id": "p1",
+                "pharmacy_name": "Unverified Cheap Pharmacy",
+                "drug_name": "Amoxicillin 500mg",
+                "price_ngn": 1800,
+                "distance_km": 4.0,
+                "vendor_rating": 3.5,
+                "in_stock": True,
+                "pharmacy_license": "not_verified",
+                "catalog_match": False,
+                "catalog_registration_status": "Inactive"
+            },
+            {
+                "pharmacy_id": "p2",
+                "pharmacy_name": "Verified Trusted Pharmacy",
+                "drug_name": "Amoxicillin 500mg",
+                "price_ngn": 2000,
+                "distance_km": 2.0,
+                "vendor_rating": 4.8,
+                "in_stock": True,
+                "pharmacy_license": "verified",
+                "catalog_match": True,
+                "catalog_registration_status": "Active"
+            }
+        ]
+    }
+    response = client.post("/rank-pharmacies", json=payload)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["sort_by"] == "weighted"
+    assert data["total_matched"] == 2
+    assert data["ranked_offers"][0]["pharmacy_id"] == "p2"
+    assert "composite_score" in data["ranked_offers"][0]

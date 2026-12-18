@@ -89,6 +89,15 @@ def verify_medication_nrn(
         "verification": result
     }
 
+class DrugVerificationRequest(BaseModel):
+    nrn: str
+    product_name: Optional[str] = None
+
+@app.post("/verify-drug")
+def verify_medication_nrn_post(payload: DrugVerificationRequest):
+    """JSON-body variant used by the PharmCare application backend."""
+    return verify_medication_nrn(payload.nrn, payload.product_name)
+
 @app.get("/safety-report")
 def get_safety_report():
     """Return the NAFDAC catalog audit and survey safety-priority report."""

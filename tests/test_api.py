@@ -10,6 +10,20 @@ def test_health_check():
     assert data["status"] == "healthy"
     assert data["service"] == "PharmCare AI/ML Microservice"
 
+
+def test_verify_drug_post_endpoint_uses_catalog_snapshot():
+    response = client.post(
+        "/verify-drug",
+        json={
+            "nrn": "A4-101983",
+            "product_name": "1980 Paracetamol 300 mg/2 mL Injection",
+        },
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    assert data["verification"]["decision"] == "verified"
+
 def test_rank_pharmacies_success():
     payload = {
         "drug_name": "Amoxicillin 500mg",
